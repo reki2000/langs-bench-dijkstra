@@ -1,0 +1,227 @@
+package dijkstra
+
+const DISTANCE_MULTIPLE i32 = 100
+const MAX_DISTANCE i32 = 2147483647
+
+struct Edge {
+    first i32
+    second i32
+}
+
+struct Graph {
+    id2idx Map[i32, i32]
+    idx2id List[i32]
+    idx i32
+    edge List[List[Edge]]
+}
+
+impl Graph {
+    static fn new() Graph{
+        var g = Graph{ id2idx: Map[i32, i32].new, idx2id: List[i32].new, idx: 1, edge: List[List[Edge]].new }
+        g.idx2id.push(0)
+        g.edge.push(move List[Edge].new)
+        g
+    }
+
+    mut fn getIdx(id i32) i32 {
+        if id2idx.get(id) {
+            i i32 => return i
+            none => {}
+        }
+        let i = idx
+        id2idx.set(id, i)
+        idx2id.push(id)
+        edge.push(move List[Edge].new)
+        idx += 1
+        i
+    }
+
+    mut fn addEdge(start i32, end i32, distance i32) {
+        let s = self.getIdx(start)
+        let e = self.getIdx(end)
+        edge[s.usize].push(Edge{ first: e, second: distance })
+    }
+}
+
+struct Visit {
+    first i32
+    second i32
+}
+
+fn isPrior(a Visit, b Visit) bool = a.first < b.first || (a.first == b.first && a.second < b.second)
+
+struct PriorityQueue {
+    tree List[Visit]
+}
+
+impl PriorityQueue {
+    mut fn push(v Visit) {
+        var index = tree.len
+        tree.push(v)
+        for index > 0 {
+            let parent = (index - 1) / 2
+            if !isPrior(v, tree[parent]) { break }
+            tree[index] = tree[parent]
+            index = parent
+        }
+        tree[index] = v
+    }
+
+    mut fn pop() Visit | None{
+        let last = tree.pop()?
+        let size = tree.len
+        if size == 0 { return last }
+        let result = tree[0]
+        var index usize = 0
+        for {
+            var child = index * 2 + 1
+            if child >= size { break }
+            if child + 1 < size && isPrior(tree[child + 1], tree[child]) { child += 1 }
+            if !isPrior(tree[child], last) { break }
+            tree[index] = tree[child]
+            index = child
+        }
+        tree[index] = last
+        result
+    }
+}
+
+// Reads the decimal number at `pos`, and moves `pos` behind the comma or the newline after it.
+fn readInt(src []u8, mut pos usize) i32 {
+    var result i32 = 0
+    for pos < src.len && src[pos] >= '0' && src[pos] <= '9' {
+        result = result * 10 + (src[pos] - '0').i32
+        pos += 1
+    }
+    skipField(src, mut pos)
+    result
+}
+
+// 123.4567 --> 12345
+fn readFloat100(src []u8, mut pos usize) i32 {
+    var result i32 = 0
+    var place i32 = 2
+    var is_decimal = false
+    for pos < src.len && place > 0 {
+        let ch = src[pos]
+        if ch == '.' {
+            is_decimal = true
+        } else if ch >= '0' && ch <= '9' {
+            result = result * 10 + (ch - '0').i32
+            if is_decimal { place -= 1 }
+        } else {
+            break
+        }
+        pos += 1
+    }
+    for place > 0 {
+        result = result * 10
+        place -= 1
+    }
+    result
+}
+
+fn skipField(src []u8, mut pos usize) {
+    for pos < src.len && src[pos] != ',' && src[pos] != '\n' { pos += 1 }
+    pos += 1
+}
+
+fn skipLine(src []u8, mut pos usize) {
+    for pos < src.len && src[pos] != '\n' { pos += 1 }
+    pos += 1
+}
+
+fn load(mut g Graph, src []u8, is_debug bool) {
+    var pos usize = 0
+    skipLine(src, mut pos) // header
+    for pos < src.len {
+        let line_start = pos
+        skipField(src, mut pos)
+        skipField(src, mut pos)
+        let s = readInt(src, mut pos)
+        let e = readInt(src, mut pos)
+        skipField(src, mut pos)
+        let d = readFloat100(src, mut pos)
+        skipLine(src, mut pos)
+        if is_debug {
+            var line = String.new
+            for i in line_start..<pos - 1 {
+                if src[i] != '\r' { line.pushByte(src[i]) }
+            }
+            os.println(f"line: {line} s: {s} e: {e} D: {d}")
+        }
+        g.addEdge(s, e, d)
+    }
+}
+
+fn dijkstra(g Graph, start i32, end i32, is_debug bool)(i32, List[i32]) {
+    let s = g.id2idx.get(start) ?? 0
+    let e = g.id2idx.get(end) ?? 0
+
+    var d = List[i32].new
+    var prev = List[i32].new
+    for _i in 0..<g.idx {
+        d.push(MAX_DISTANCE)
+        prev.push(0)
+    }
+
+    var queue = PriorityQueue{ tree: List[Visit].new }
+    queue.push(Visit{ first: 0, second: s })
+
+    var visited = 0
+    for {
+        let a = queue.pop() ?? break
+        let distance = a.first
+        let here = a.second
+        if distance > d[here.usize] { continue }
+        if is_debug { os.println(f"visiting: {here} distance: {distance}") }
+        visited += 1
+
+        for edge in g.edge[here.usize] {
+            let to = edge.first.usize
+            let w = distance + edge.second
+            if w < d[to] {
+                prev[to] = here
+                d[to] = w
+                queue.push(Visit{ first: w, second: edge.first })
+            }
+        }
+    }
+    os.println(f"visited: {visited}")
+
+    var n = e
+    var result = List[i32].new
+    result.push(g.idx2id[n.usize])
+    for d[n.usize] != MAX_DISTANCE && n != s && n != 0 {
+        n = prev[n.usize]
+        result.push(g.idx2id[n.usize])
+    }
+    (d[e.usize] / DISTANCE_MULTIPLE, move result)
+}
+
+fn main() {
+    let count_arg = os.argv(1)
+    var arg_pos usize = 0
+    let count = readInt(count_arg.asBytes, mut arg_pos)
+    let is_debug = os.argc > 2 && os.argv(2) == "debug"
+
+    var g = Graph.new
+    {
+        let src = os.readFile("/dev/stdin") ?? String.new
+        load(mut g, src.asBytes, is_debug)
+    }
+    os.println(f"loaded nodes: {g.idx}")
+
+    var route = List[i32].new
+    for i in 0..<count {
+        let (distance, path) = dijkstra(g, g.idx2id[((i + 1) * 1000).usize], g.idx2id[1], is_debug)
+        os.println(f"distance: {distance}")
+        route = move path
+    }
+
+    var line = String.from("route: ")
+    for id in route {
+        line.pushStr(f"{id} ")
+    }
+    os.println(line)
+}
