@@ -1,7 +1,7 @@
 # langs-bench-dijkstra
 Simple benchmarks of Dijkstra algorithm in 3,000,000 edged graph network. 
 
-Written in C++, Go, Julia, Python(+Cython +PyPy), JavaScript(Node), Rust, Dart, Haskell and Kotlin.
+Written in C++, Go, Julia, Python(+Cython +PyPy), JavaScript(Node), Rust, Dart, Haskell, Kotlin and Silica.
 
 <img src="result-20.png" width="600">
 
@@ -77,8 +77,9 @@ You need running environments for languages below:
 - Dart : 2.16.1
 - Python : 3.10, Cython 0.29, PyPy 3.9-7.3.9
 - Haskell: GHC 9.2.4 ,[some libs like GMP](https://github.com/haskell/ghcup/tree/master/.requirements/ghc)
+- [Silica](https://github.com/reki2000/silica): `slc` in `PATH` (or `make SLC=/path/to/slc`), and Clang 18 or later as `/usr/bin/clang`
 
-I like using [asdf](https://asdf-vm.com/#/) to set up those environments, except Clang and Haskell.
+I like using [asdf](https://asdf-vm.com/#/) to set up those environments, except Clang, Haskell and Silica.
 
 ```sh
 while read lang plugin dummy; do
@@ -133,7 +134,7 @@ for all languages
 
 for specific language
 ```sh
-./run.sh [cpp|go|rust|javascript|js-bun|julia|kotlin|python|cython|pypy|dart|haskell|unregulated-cpp20]
+./run.sh [cpp|go|rust|javascript|js-bun|julia|kotlin|python|cython|pypy|dart|haskell|silica|unregulated-cpp20]
 ```
 
 for test setup - choose one implementation (ex.`go`) to make a 'correct' result.
@@ -145,5 +146,5 @@ mv out/cpp.txt out/expected.txt
 
 for test
 ```
-./test.sh [cpp|go|rust|javascript|js-bun|julia|kotlin|python|cython|pypy|dart|haskell|unregulated-cpp20]
+./test.sh [cpp|go|rust|javascript|js-bun|julia|kotlin|python|cython|pypy|dart|haskell|silica|unregulated-cpp20]
 ```
