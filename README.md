@@ -77,7 +77,7 @@ You need running environments for languages below:
 - Dart : 2.16.1
 - Python : 3.10, Cython 0.29, PyPy 3.9-7.3.9
 - Haskell: GHC 9.2.4 ,[some libs like GMP](https://github.com/haskell/ghcup/tree/master/.requirements/ghc)
-- [Silica](https://github.com/reki2000/silica): `slc` in `PATH` (or `make SLC=/path/to/slc`), and Clang 19 or later as `/usr/bin/clang`
+- [Silica](https://github.com/reki2000/silica): `slc` in `PATH` (or `make SLC=/path/to/slc`), and Clang 18 or later as `/usr/bin/clang`
 
 I like using [asdf](https://asdf-vm.com/#/) to set up those environments, except Clang, Haskell and Silica.
 

@@ -16,8 +16,8 @@ struct Graph {
 }
 
 impl Graph {
-    static fn new() Graph{
-        var g = Graph{ id2idx: Map[i32, i32].new, idx2id: List[i32].new, idx: 1, edge: List[List[Edge]].new }
+    static fn new() Graph {
+        var g = Graph{id2idx: Map[i32, i32].new, idx2id: List[i32].new, idx: 1, edge: List[List[Edge]].new}
         g.idx2id.push(0)
         g.edge.push(move List[Edge].new)
         g
@@ -39,7 +39,7 @@ impl Graph {
     mut fn addEdge(start i32, end i32, distance i32) {
         let s = self.getIdx(start)
         let e = self.getIdx(end)
-        edge[s.usize].push(Edge{ first: e, second: distance })
+        edge[s.usize].push(Edge{first: e, second: distance})
     }
 }
 
@@ -48,7 +48,10 @@ struct Visit {
     second i32
 }
 
-fn isPrior(a Visit, b Visit) bool = a.first < b.first || (a.first == b.first && a.second < b.second)
+// Both fields as one number, so that a comparison needs no branch. They are never negative.
+fn key(v Visit) u64 = (v.first.u32.u64 << 32) | v.second.u32.u64
+
+fn isPrior(a Visit, b Visit) bool = key(a) < key(b)
 
 struct PriorityQueue {
     tree List[Visit]
@@ -67,26 +70,36 @@ impl PriorityQueue {
         tree[index] = v
     }
 
-    mut fn pop() Visit | None{
+    mut fn pop() Visit | None {
         let last = tree.pop()?
         let size = tree.len
         if size == 0 { return last }
         let result = tree[0]
+        // Moves the hole down to a leaf and `last` up from there, as `std::pop_heap` and
+        // `BinaryHeap` do: `last` nearly always belongs near the leaves.
         var index usize = 0
-        for {
-            var child = index * 2 + 1
-            if child >= size { break }
-            if child + 1 < size && isPrior(tree[child + 1], tree[child]) { child += 1 }
-            if !isPrior(tree[child], last) { break }
+        for index * 2 + 2 < size {
+            let left = index * 2 + 1
+            let child = left + isPrior(tree[left + 1], tree[left]).usize
             tree[index] = tree[child]
             index = child
+        }
+        if index * 2 + 1 < size {
+            tree[index] = tree[index * 2 + 1]
+            index = index * 2 + 1
+        }
+        for index > 0 {
+            let parent = (index - 1) / 2
+            if !isPrior(last, tree[parent]) { break }
+            tree[index] = tree[parent]
+            index = parent
         }
         tree[index] = last
         result
     }
 }
 
-// Reads the decimal number at `pos`, and moves `pos` behind the comma or the newline after it.
+// Reads the decimal number at `pos`, and moves `pos` behind the comma after it.
 fn readInt(src []u8, mut pos usize) i32 {
     var result i32 = 0
     for pos < src.len && src[pos] >= '0' && src[pos] <= '9' {
@@ -122,39 +135,28 @@ fn readFloat100(src []u8, mut pos usize) i32 {
 }
 
 fn skipField(src []u8, mut pos usize) {
-    for pos < src.len && src[pos] != ',' && src[pos] != '\n' { pos += 1 }
+    for pos < src.len && src[pos] != ',' { pos += 1 }
     pos += 1
 }
 
-fn skipLine(src []u8, mut pos usize) {
-    for pos < src.len && src[pos] != '\n' { pos += 1 }
-    pos += 1
-}
-
-fn load(mut g Graph, src []u8, is_debug bool) {
-    var pos usize = 0
-    skipLine(src, mut pos) // header
-    for pos < src.len {
-        let line_start = pos
+fn load(mut g Graph, is_debug bool) {
+    let _ = os.readLine() // header
+    for {
+        let line = os.readLine() ?? break
+        let src = line.asBytes
+        var pos usize = 0
         skipField(src, mut pos)
         skipField(src, mut pos)
         let s = readInt(src, mut pos)
         let e = readInt(src, mut pos)
         skipField(src, mut pos)
         let d = readFloat100(src, mut pos)
-        skipLine(src, mut pos)
-        if is_debug {
-            var line = String.new
-            for i in line_start..<pos - 1 {
-                if src[i] != '\r' { line.pushByte(src[i]) }
-            }
-            os.println(f"line: {line} s: {s} e: {e} D: {d}")
-        }
+        if is_debug { os.println(f"line: {line} s: {s} e: {e} D: {d}") }
         g.addEdge(s, e, d)
     }
 }
 
-fn dijkstra(g Graph, start i32, end i32, is_debug bool)(i32, List[i32]) {
+fn dijkstra(g Graph, start i32, end i32, is_debug bool) (i32, List[i32]) {
     let s = g.id2idx.get(start) ?? 0
     let e = g.id2idx.get(end) ?? 0
 
@@ -165,8 +167,8 @@ fn dijkstra(g Graph, start i32, end i32, is_debug bool)(i32, List[i32]) {
         prev.push(0)
     }
 
-    var queue = PriorityQueue{ tree: List[Visit].new }
-    queue.push(Visit{ first: 0, second: s })
+    var queue = PriorityQueue{tree: List[Visit].new}
+    queue.push(Visit{first: 0, second: s})
 
     var visited = 0
     for {
@@ -183,7 +185,7 @@ fn dijkstra(g Graph, start i32, end i32, is_debug bool)(i32, List[i32]) {
             if w < d[to] {
                 prev[to] = here
                 d[to] = w
-                queue.push(Visit{ first: w, second: edge.first })
+                queue.push(Visit{first: w, second: edge.first})
             }
         }
     }
@@ -206,10 +208,7 @@ fn main() {
     let is_debug = os.argc > 2 && os.argv(2) == "debug"
 
     var g = Graph.new
-    {
-        let src = os.readFile("/dev/stdin") ?? String.new
-        load(mut g, src.asBytes, is_debug)
-    }
+    load(mut g, is_debug)
     os.println(f"loaded nodes: {g.idx}")
 
     var route = List[i32].new
